@@ -1,0 +1,44 @@
+#!/usr/bin/expect -f
+
+set timeout 60
+
+# 连接服务器
+spawn ssh -o StrictHostKeyChecking=no ubuntu@101.43.65.175
+
+expect {
+    "password:" {
+        send {$|8.N56aRcmK*}
+        send "\r"
+        exp_continue
+    }
+    "$ " {
+        # 步骤1：设置测试文件的时间戳
+        send "cd /home/ubuntu/test_zombie && touch -a -m -d '30 days ago' old_file_1.txt && touch -a -m -d '30 days ago' old_file_2.txt && touch -a -m -d '30 days ago' old_directory && touch -a -m -d '30 days ago' old_directory/nested_file.txt\r"
+        expect "$ "
+        
+        # 步骤2：验证文件时间戳
+        send "ls -la /home/ubuntu/test_zombie/\r"
+        expect "$ "
+        
+        # 步骤3：运行僵尸文件清除器（仅列表模式）
+        send "cd /home/ubuntu && python3 zombie_cleaner.py /home/ubuntu/test_zombie 7 --list-only\r"
+        expect "$ "
+        
+        # 步骤4：创建自动删除测试脚本
+        send "cat > /home/ubuntu/auto_delete_test.py << 'PYEOF'\n#!/usr/bin/env python3\n\nimport os\nimport sys\nimport time\n\n# 添加父目录到路径\nsys.path.insert(0, '/home/ubuntu')\nfrom zombie_cleaner import scan_directory, print_summary, print_details, delete_item\n\ndef test_auto_delete():\n    test_dir = '/home/ubuntu/test_zombie'\n    days = 7\n    \n    print('=== 扫描测试目录 ===')\n    old_files, old_dirs = scan_directory(test_dir, days)\n    \n    print_summary(old_files, old_dirs)\n    print_details(old_files, old_dirs)\n    \n    # 记录要删除的文件路径\n    files_to_delete = [f['path'] for f in old_files]\n    dirs_to_delete = [d['path'] for d in old_dirs]\n    \n    # 先删除文件，再删除目录\n    print('\\n=== 执行自动删除 ===')\n    for item in old_files:\n        delete_item(item, is_dir=False)\n    for item in old_dirs:\n        delete_item(item, is_dir=True)\n    \n    # 验证删除\n    print('\\n=== 验证删除结果 ===')\n    for file_path in files_to_delete:\n        if os.path.exists(file_path):\n            print(f'错误: 文件 {file_path} 仍然存在')\n        else:\n            print(f'正确: 文件 {file_path} 已删除')\n    \n    for dir_path in dirs_to_delete:\n        if os.path.exists(dir_path):\n            print(f'错误: 目录 {dir_path} 仍然存在')\n        else:\n            print(f'正确: 目录 {dir_path} 已删除')\n    \n    # 验证 recent_file.txt 仍然存在\n    recent_file = '/home/ubuntu/test_zombie/recent_file.txt'\n    if os.path.exists(recent_file):\n        print(f'\\n正确: 新文件 {recent_file} 仍然存在')\n    else:\n        print(f'\\n错误: 新文件 {recent_file} 被错误删除了')\n\nif __name__ == '__main__':\n    test_auto_delete()\nPYEOF\r"
+        expect "$ "
+        
+        # 步骤5：运行自动删除测试脚本
+        send "python3 /home/ubuntu/auto_delete_test.py\r"
+        expect "$ "
+        
+        # 步骤6：清理
+        send "rm /home/ubuntu/auto_delete_test.py\r"
+        expect "$ "
+        
+        # 退出
+        send "exit\r"
+    }
+}
+
+interact
