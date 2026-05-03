@@ -1,0 +1,56 @@
+#!/usr/bin/expect -f
+
+set timeout 60
+
+# SSH连接并运行完整测试
+spawn ssh -o StrictHostKeyChecking=no ubuntu@101.43.65.175
+
+expect {
+    "password:" {
+        send {$|8.N56aRcmK*}
+        send "\r"
+        exp_continue
+    }
+    "$ " {
+        # 步骤1：清理并重新创建测试目录
+        send "rm -rf /home/ubuntu/test_zombie_final && mkdir -p /home/ubuntu/test_zombie_final/subdir\r"
+        expect "$ "
+        
+        # 步骤2：创建测试文件
+        send "echo 'Old file 1' > /home/ubuntu/test_zombie_final/old1.txt\r"
+        expect "$ "
+        send "echo 'Old file 2' > /home/ubuntu/test_zombie_final/old2.txt\r"
+        expect "$ "
+        send "echo 'Recent file' > /home/ubuntu/test_zombie_final/recent.txt\r"
+        expect "$ "
+        send "echo 'Old nested file' > /home/ubuntu/test_zombie_final/subdir/nested.txt\r"
+        expect "$ "
+        
+        # 步骤3：设置时间戳（30天前）
+        send "touch -a -m -d '30 days ago' /home/ubuntu/test_zombie_final/old1.txt\r"
+        expect "$ "
+        send "touch -a -m -d '30 days ago' /home/ubuntu/test_zombie_final/old2.txt\r"
+        expect "$ "
+        send "touch -a -m -d '30 days ago' /home/ubuntu/test_zombie_final/subdir\r"
+        expect "$ "
+        send "touch -a -m -d '30 days ago' /home/ubuntu/test_zombie_final/subdir/nested.txt\r"
+        expect "$ "
+        
+        # 步骤4：验证文件时间戳
+        send "ls -laR /home/ubuntu/test_zombie_final/\r"
+        expect "$ "
+        
+        # 步骤5：运行僵尸文件清除器（仅列表模式）
+        send "cd /home/ubuntu && python3 zombie_cleaner.py /home/ubuntu/test_zombie_final 7 --list-only\r"
+        expect "$ "
+        
+        # 步骤6：运行删除测试
+        send "python3 << 'PYTHON_EOF'\nimport os\nimport sys\nsys.path.insert(0, '/home/ubuntu')\nfrom zombie_cleaner import scan_directory, delete_item\n\ntest_dir = '/home/ubuntu/test_zombie_final'\nold_files, old_dirs = scan_directory(test_dir, 7)\n\nprint('Files to delete:', [f['path'] for f in old_files])\nprint('Dirs to delete:', [d['path'] for d in old_dirs])\n\nfor item in old_files:\n    delete_item(item, is_dir=False)\nfor item in old_dirs:\n    delete_item(item, is_dir=True)\n\n# Verify\nprint('\\nAfter deletion:')\nprint('old1.txt exists:', os.path.exists('/home/ubuntu/test_zombie_final/old1.txt'))\nprint('old2.txt exists:', os.path.exists('/home/ubuntu/test_zombie_final/old2.txt'))\nprint('recent.txt exists:', os.path.exists('/home/ubuntu/test_zombie_final/recent.txt'))\nprint('subdir exists:', os.path.exists('/home/ubuntu/test_zombie_final/subdir'))\nPYTHON_EOF\r"
+        expect "$ "
+        
+        # 退出
+        send "exit\r"
+    }
+}
+
+interact

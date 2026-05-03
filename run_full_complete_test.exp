@@ -1,0 +1,36 @@
+#!/usr/bin/expect -f
+
+set timeout 60
+
+# 上传完整测试脚本
+spawn scp -o StrictHostKeyChecking=no full_complete_test.py ubuntu@101.43.65.175:/home/ubuntu/
+expect {
+    "password:" {
+        send {$|8.N56aRcmK*}
+        send "\r"
+        exp_continue
+    }
+    eof
+}
+
+# 等待上传完成
+wait
+
+# SSH连接并运行完整测试
+spawn ssh -o StrictHostKeyChecking=no ubuntu@101.43.65.175
+expect {
+    "password:" {
+        send {$|8.N56aRcmK*}
+        send "\r"
+        exp_continue
+    }
+    "$ " {
+        send "python3 /home/ubuntu/full_complete_test.py\r"
+        expect "$ "
+        send "ls -la /home/ubuntu/zombie_test_complete/\r"
+        expect "$ "
+        send "exit\r"
+    }
+}
+
+interact

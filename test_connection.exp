@@ -1,0 +1,22 @@
+#!/usr/bin/expect -f
+
+set timeout 30
+
+# 连接服务器并执行命令
+spawn ssh -o StrictHostKeyChecking=no ubuntu@101.43.65.175
+
+expect {
+    "password:" {
+        send {$|8.N56aRcmK*}
+        send "\r"
+        exp_continue
+    }
+    "$ " {
+        # 连接成功，执行测试命令
+        send "ls -la /home/ubuntu/\r"
+        expect "$ "
+        send "exit\r"
+    }
+}
+
+interact

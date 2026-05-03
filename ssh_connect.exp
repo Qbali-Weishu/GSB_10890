@@ -1,0 +1,35 @@
+#!/usr/bin/expect -f
+
+# 设置变量
+set host "101.43.65.175"
+set user "ubuntu"
+set password {$|8.N56aRcmK*}
+
+# 上传脚本
+spawn scp -o StrictHostKeyChecking=no zombie_cleaner.py test_zombie.sh $user@$host:/home/ubuntu/
+expect {
+    "password:" {
+        send "$password\r"
+        exp_continue
+    }
+    eof
+}
+
+# 等待文件上传完成
+wait
+
+# SSH连接并执行测试脚本
+spawn ssh -o StrictHostKeyChecking=no $user@$host
+expect {
+    "password:" {
+        send "$password\r"
+        exp_continue
+    }
+    "$ " {
+        send "chmod +x /home/ubuntu/test_zombie.sh && /home/ubuntu/test_zombie.sh\r"
+        exp_continue
+    }
+    eof
+}
+
+interact
