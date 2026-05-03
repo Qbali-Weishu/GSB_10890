@@ -1,0 +1,34 @@
+#!/usr/bin/expect -f
+
+set timeout 60
+
+# 上传更新后的文件
+spawn scp -o StrictHostKeyChecking=no zombie_cleaner.py test_zombie_full.py ubuntu@101.43.65.175:/home/ubuntu/
+expect {
+    "password:" {
+        send {$|8.N56aRcmK*}
+        send "\r"
+        exp_continue
+    }
+    eof
+}
+
+# 等待上传完成
+wait
+
+# SSH连接并运行测试
+spawn ssh -o StrictHostKeyChecking=no ubuntu@101.43.65.175
+expect {
+    "password:" {
+        send {$|8.N56aRcmK*}
+        send "\r"
+        exp_continue
+    }
+    "$ " {
+        send "python3 /home/ubuntu/test_zombie_full.py\r"
+        expect "$ "
+        send "exit\r"
+    }
+}
+
+interact
